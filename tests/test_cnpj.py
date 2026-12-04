@@ -213,3 +213,71 @@ def test_provedor_sem_as_datas_devolve_vazio_e_nao_quebra():
     assert _de_brasilapi({})["simples_desde"] == ""
     assert _de_cnpjws({"estabelecimento": {}, "simples": None})["mei_ate"] == ""
     assert _de_receitaws({"atividade_principal": [{}]})["mei_desde"] == ""
+
+
+def test_cnpjws_ie_mesmo_formato_e_ordem_da_api():
+    """Streamlit e API têm de gerar o mesmo texto para as mesmas IEs."""
+    from api import PedidoCartaoCnpj
+    from src.services.cnpj_providers import _de_cnpjws
+
+    ies_ws = [
+        {"inscricao_estadual": "111", "estado": {"sigla": "MG"}, "ativo": False},
+        {"inscricao_estadual": "222", "estado": {"sigla": "SP"}, "ativo": True},
+        {"inscricao_estadual": "333", "estado": {"sigla": "PR"}, "ativo": True},
+    ]
+    streamlit = _de_cnpjws({"estabelecimento": {"inscricoes_estaduais": ies_ws}})
+    api = PedidoCartaoCnpj(
+        cnpj="62350925000110",
+        inscricoes_estaduais=[
+            {"numero": "111", "uf": "MG", "ativa": False},
+            {"numero": "222", "uf": "SP", "ativa": True},
+            {"numero": "333", "uf": "PR", "ativa": True},
+        ],
+    ).para_dominio()
+
+    assert streamlit["inscricoes_estaduais"] == ["222 - SP", "333 - PR", "111 - MG (INATIVA)"]
+    assert tuple(streamlit["inscricoes_estaduais"]) == api.inscricoes_estaduais
+
+
+def test_cnpjws_ie_com_ativo_none_conta_como_inativa():
+    from src.services.cnpj_providers import _de_cnpjws
+
+    d = _de_cnpjws(
+        {
+            "estabelecimento": {
+                "inscricoes_estaduais": [
+                    {"inscricao_estadual": "111", "estado": {"sigla": "MG"}, "ativo": None},
+                    {"inscricao_estadual": "222", "estado": {"sigla": "SP"}},
+                    {"inscricao_estadual": "333", "estado": {"sigla": "PR"}, "ativo": True},
+                ]
+            }
+        }
+    )
+
+    assert d["inscricoes_estaduais"] == ["333 - PR", "111 - MG (INATIVA)", "222 - SP (INATIVA)"]
+
+
+def test_ie_sem_uf_mostra_so_o_numero_nos_dois_caminhos():
+    from api import PedidoCartaoCnpj
+    from src.services.cnpj_providers import _de_cnpjws
+
+    st = _de_cnpjws(
+        {
+            "estabelecimento": {
+                "inscricoes_estaduais": [
+                    {"inscricao_estadual": "1", "estado": {}, "ativo": True},
+                    {"inscricao_estadual": "2", "estado": {"sigla": "  "}, "ativo": False},
+                ]
+            }
+        }
+    )
+    api = PedidoCartaoCnpj(
+        cnpj="62350925000110",
+        inscricoes_estaduais=[
+            {"numero": "1", "uf": "", "ativa": True},
+            {"numero": "2", "uf": "  ", "ativa": False},
+        ],
+    ).para_dominio()
+
+    assert st["inscricoes_estaduais"] == ["1", "2 (INATIVA)"]
+    assert api.inscricoes_estaduais == ("1", "2 (INATIVA)")

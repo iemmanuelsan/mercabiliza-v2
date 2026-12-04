@@ -20,6 +20,7 @@ from ..core.models import (
     Endereco,
     SituacaoCadastral,
     Socio,
+    formatar_inscricoes_estaduais,
 )
 from ..core.tributario import classificar_cnae
 from .http import criar_sessao, get_json
@@ -166,12 +167,18 @@ def _de_brasilapi(d: Canonico) -> Canonico:
 def _de_cnpjws(d: Canonico) -> Canonico:
     estab = d.get("estabelecimento") or {}
     atividade = estab.get("atividade_principal") or {}
-    ies = []
-    for ie in estab.get("inscricoes_estaduais") or []:
-        numero = _limpo(ie.get("inscricao_estadual")) or "N/A"
-        uf = _limpo((ie.get("estado") or {}).get("sigla"))
-        status = "Ativa" if ie.get("ativo") else "Inativa/Baixada"
-        ies.append(f"{numero} ({uf}) - [{status}]")
+    # Mesmo formato e ordem da API (`formatar_inscricoes_estaduais`). `ativo`
+    # ausente ou `None` conta como inativa.
+    ies = list(
+        formatar_inscricoes_estaduais(
+            (
+                _limpo(ie.get("inscricao_estadual")),
+                _limpo((ie.get("estado") or {}).get("sigla")),
+                ie.get("ativo"),
+            )
+            for ie in estab.get("inscricoes_estaduais") or []
+        )
+    )
 
     ddd, fone = _limpo(estab.get("ddd1")), _limpo(estab.get("telefone1"))
     return {

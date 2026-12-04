@@ -205,7 +205,7 @@ def _empresa() -> Empresa:
             Socio("MARIA DA SILVA", "Sócio-Administrador"),
             Socio("JOAO DA SILVA", "Sócio"),
         ),
-        inscricoes_estaduais=("123456789 (SP) - [Ativa]",),
+        inscricoes_estaduais=("123456789 - SP",),
         data_abertura="2019-03-14",
     )
 

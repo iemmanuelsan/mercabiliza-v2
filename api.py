@@ -53,6 +53,8 @@ from src.core.models import (
     Endereco,
     SituacaoCadastral,
     Socio,
+    formatar_inscricoes_estaduais,
+    texto_inscricao_estadual,
 )
 from src.core.pessoas import (
     Contratada,
@@ -458,8 +460,7 @@ class InscricaoEstadualIn(Estrito):
     ativa: bool
 
     def para_texto(self) -> str:
-        texto = f"{self.numero.strip()} - {self.uf.strip().upper()}"
-        return texto if self.ativa else f"{texto} (INATIVA)"
+        return texto_inscricao_estadual(self.numero, self.uf, self.ativa)
 
 
 class AtividadeIn(Estrito):
@@ -556,12 +557,9 @@ class PedidoCartaoCnpj(Estrito):
             mei_desde=self.mei_desde,
             mei_ate=self.mei_ate,
             socios=tuple(s.para_dominio() for s in self.socios if s.nome),
-            # Ativas primeiro; `sorted` é estável, então a ordem do front se
-            # mantém dentro de cada grupo.
-            inscricoes_estaduais=tuple(
-                ie.para_texto()
-                for ie in sorted(self.inscricoes_estaduais, key=lambda ie: not ie.ativa)
-                if ie.numero.strip()
+            # Ativas primeiro, formato único: ver `formatar_inscricoes_estaduais`.
+            inscricoes_estaduais=formatar_inscricoes_estaduais(
+                (ie.numero, ie.uf, ie.ativa) for ie in self.inscricoes_estaduais
             ),
             fontes=tuple(self.fontes),
         )
