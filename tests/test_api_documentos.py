@@ -724,6 +724,48 @@ def test_cartao_recusa_campo_digitado_errado(autorizado):
     assert r.status_code == 422
 
 
+def test_cartao_aceita_inscricoes_estaduais(autorizado):
+    """Campo novo do site. Sem ele no schema, `extra="forbid"` dava 422 em
+    todo cartão a partir do deploy do front."""
+    ies = [
+        {"numero": "123456789", "uf": "SP", "ativa": True},
+        {"numero": "987654321", "uf": "MG", "ativa": False},
+    ]
+    r = autorizado.post("/v1/cartao-cnpj", json={**CARTAO, "inscricoes_estaduais": ies})
+    assert r.status_code == 200
+
+    r = autorizado.post("/v1/cartao-cnpj", json={**CARTAO, "inscricoes_estaduais": []})
+    assert r.status_code == 200
+
+
+def test_cartao_recusa_ie_com_chave_errada(autorizado):
+    ies = [{"numero": "123456789", "uf": "SP", "ativo": True}]
+    r = autorizado.post("/v1/cartao-cnpj", json={**CARTAO, "inscricoes_estaduais": ies})
+    assert r.status_code == 422
+
+
+def test_ies_ordenadas_ativas_primeiro_com_sufixo_nas_inativas():
+    pedido = modulo_api.PedidoCartaoCnpj(
+        cnpj="62350925000110",
+        inscricoes_estaduais=[
+            {"numero": "111", "uf": "mg", "ativa": False},
+            {"numero": "222", "uf": "SP", "ativa": True},
+            {"numero": "  ", "uf": "RJ", "ativa": True},
+            {"numero": "333", "uf": "PR", "ativa": True},
+        ],
+    )
+
+    assert pedido.para_dominio().inscricoes_estaduais == (
+        "222 - SP",
+        "333 - PR",
+        "111 - MG (INATIVA)",
+    )
+
+
+def test_cartao_sem_ies_continua_valido():
+    assert modulo_api.PedidoCartaoCnpj(cnpj="62350925000110").inscricoes_estaduais == []
+
+
 def test_cartao_nao_aceita_diagnostico_vindo_do_navegador(autorizado):
     """A classificação tributária do CNAE é calculada no servidor.
 

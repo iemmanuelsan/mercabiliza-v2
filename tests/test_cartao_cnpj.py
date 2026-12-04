@@ -359,3 +359,69 @@ def test_qsa_mostra_a_faixa_etaria_quando_existe():
     )
 
     assert "41 a 50 anos" in texto
+
+
+# --------------------------------------------------------------------------- #
+# Inscrição estadual                                                          #
+# --------------------------------------------------------------------------- #
+def test_ie_uma_por_linha_na_ordem_recebida():
+    texto = _texto(
+        gerar_cartao_cnpj(
+            _empresa(inscricoes_estaduais=("123456789 - SP", "987654321 - MG (INATIVA)"))
+        )
+    )
+
+    assert "INSCRIÇÃO ESTADUAL" in texto
+    assert texto.index("123456789 - SP") < texto.index("987654321 - MG (INATIVA)")
+
+
+def test_ie_vazia_com_cnpjws_consultada_diz_nao_informada():
+    """A CNPJ.ws é a única base que traz IE: se ela respondeu sem nenhuma, a
+    ausência é informação."""
+    texto = _texto(gerar_cartao_cnpj(_empresa(fontes=("BrasilAPI", "CNPJ.ws"))))
+
+    assert "NÃO INFORMADA" in texto
+    assert "NÃO CONSULTADA" not in texto
+
+
+def test_ie_vazia_sem_cnpjws_diz_nao_consultada():
+    """Sem a CNPJ.ws ninguém perguntou — "não informada" afirmaria demais."""
+    texto = _texto(gerar_cartao_cnpj(_empresa(fontes=("BrasilAPI", "ReceitaWS"))))
+
+    assert "NÃO CONSULTADA" in texto
+    assert "NÃO INFORMADA" not in texto
+
+
+def _secundarias_no_limite():
+    return tuple(
+        _cnae(f"472{i}100", f"Comércio varejista de item {i}") for i in range(12)
+    )
+
+
+def test_muitas_ies_avisam_a_sobra_e_cabem_em_uma_pagina():
+    pdf = gerar_cartao_cnpj(
+        _empresa(
+            atividades_secundarias=_secundarias_no_limite(),
+            inscricoes_estaduais=tuple(f"{i:09d} - SP" for i in range(10)),
+        )
+    )
+
+    assert "inscrição(ões) — lista completa no dossiê" in _texto(pdf)
+    assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 1
+
+
+def test_caixa_que_nao_cabe_vai_inteira_para_a_pagina_seguinte():
+    """Pior caso: secundárias, QSA e IEs no limite. Não cabe em uma página
+    (o QSA cheio já não cabia antes das IEs), mas não pode espalhar uma
+    linha por página — chegou a gerar 6."""
+    from src.core.models import Socio
+
+    pdf = gerar_cartao_cnpj(
+        _empresa(
+            atividades_secundarias=_secundarias_no_limite(),
+            socios=tuple(Socio(nome=f"SOCIO {i}", qualificacao="Sócio") for i in range(10)),
+            inscricoes_estaduais=tuple(f"{i:09d} - SP" for i in range(10)),
+        )
+    )
+
+    assert len(pypdf.PdfReader(io.BytesIO(pdf)).pages) == 2

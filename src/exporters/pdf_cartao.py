@@ -215,7 +215,12 @@ class _Cartao(DocumentoPDF):
         return limpo + "…"
 
     def caixa_lista(
-        self, largura: float, rotulo: str, itens: list[str], maximo: int = 8
+        self,
+        largura: float,
+        rotulo: str,
+        itens: list[str],
+        maximo: int = 8,
+        sobra: str = "atividade(s)",
     ) -> None:
         """Caixa de altura previsível para uma lista — atividades secundárias.
 
@@ -229,14 +234,19 @@ class _Cartao(DocumentoPDF):
         """
         linhas = list(itens) or ["Não informada"]
         if len(linhas) > maximo:
-            sobra = len(linhas) - (maximo - 1)
+            restantes = len(linhas) - (maximo - 1)
             linhas = [
                 *linhas[: maximo - 1],
-                f"(+{sobra} atividade(s) — lista completa no dossiê)",
+                f"(+{restantes} {sobra} — lista completa no dossiê)",
             ]
 
-        x, y = self.get_x(), self.get_y()
         altura = self.ROTULO + 3.6 * len(linhas)
+        # Caixa que não cabe no resto da página vai inteira para a próxima.
+        # Sem isso, a quebra automática dispara a cada `cell` e as linhas se
+        # espalham uma por página (QSA cheio + IEs chegou a gerar 6 páginas).
+        if self.get_y() + altura > self.page_break_trigger:
+            self.add_page()
+        x, y = self.get_x(), self.get_y()
         self.rect(x, y, largura, altura)
 
         self.set_xy(x + self.RECUO, y + 0.8)
@@ -407,6 +417,19 @@ def gerar_cartao_cnpj(empresa: Empresa) -> bytes:
         LARGURA * 0.28,
         "DATA DE EXCLUSÃO DO MEI",
         data_br_cartao(empresa.mei_ate),
+    )
+
+    # Inscrição estadual. Também fora do comprovante oficial. Das três bases,
+    # só a CNPJ.ws informa IE: lista vazia com ela consultada é ausência real
+    # ("NÃO INFORMADA"); sem ela, ninguém perguntou ("NÃO CONSULTADA") — e
+    # dizer "não tem" nesse caso seria afirmar o que não se verificou.
+    vazio_ie = "NÃO INFORMADA" if "CNPJ.ws" in empresa.fontes else "NÃO CONSULTADA"
+    pdf.caixa_lista(
+        LARGURA,
+        "INSCRIÇÃO ESTADUAL",
+        list(empresa.inscricoes_estaduais) or [vazio_ie],
+        maximo=6,
+        sobra="inscrição(ões)",
     )
 
     # QSA. Também não consta do comprovante oficial — lá o quadro de sócios é
