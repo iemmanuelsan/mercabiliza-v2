@@ -9,6 +9,7 @@ checagem estática e defaults seguros.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
@@ -336,3 +337,28 @@ class Empresa:
             "capital_social": self.capital_social,
             "consultado_em": self.consultado_em.isoformat(),
         }
+
+
+def texto_inscricao_estadual(numero: str, uf: str, ativa: bool) -> str:
+    """Texto único de uma IE: ``"123 - SP"``, ou ``"123 - SP (INATIVA)"``.
+
+    Fonte única do formato, usada pela API (``api.py``) e pelo Streamlit
+    (``cnpj_providers``). Mudar aqui muda os dois.
+    """
+    texto = f"{numero.strip()} - {uf.strip().upper()}"
+    return texto if ativa else f"{texto} (INATIVA)"
+
+
+def formatar_inscricoes_estaduais(
+    itens: Iterable[tuple[str, str, bool | None]],
+) -> tuple[str, ...]:
+    """Converte ``(numero, uf, ativa)`` em textos, ativas primeiro.
+
+    - Descarta número vazio.
+    - ``ativa=None`` (a fonte não informou) conta como INATIVA: na dúvida,
+      o cartão não apresenta a IE como válida.
+    - A ordem original se mantém dentro de cada grupo (``sorted`` é estável).
+    """
+    validos = [(n, u, a is True) for n, u, a in itens if n and n.strip()]
+    validos.sort(key=lambda it: not it[2])
+    return tuple(texto_inscricao_estadual(n, u, a) for n, u, a in validos)
