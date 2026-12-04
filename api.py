@@ -450,6 +450,18 @@ class SocioIn(Estrito):
         )
 
 
+class InscricaoEstadualIn(Estrito):
+    """Inscrição estadual, como o front consolida a partir da CNPJ.ws."""
+
+    numero: str
+    uf: str
+    ativa: bool
+
+    def para_texto(self) -> str:
+        texto = f"{self.numero.strip()} - {self.uf.strip().upper()}"
+        return texto if self.ativa else f"{texto} (INATIVA)"
+
+
 class AtividadeIn(Estrito):
     codigo: str = ""
     descricao: str = ""
@@ -507,6 +519,10 @@ class PedidoCartaoCnpj(Estrito):
     mei_ate: str = ""
     # O QSA também não vinha, por isso o quadro de sócios nunca aparecia.
     socios: list[SocioIn] = Field(default_factory=list)
+    # Lista vazia é ambígua de propósito: o exportador decide entre
+    # "NÃO INFORMADA" e "NÃO CONSULTADA" olhando `fontes` (a IE só vem da
+    # CNPJ.ws).
+    inscricoes_estaduais: list[InscricaoEstadualIn] = Field(default_factory=list)
     fontes: list[str] = Field(default_factory=list)
 
     def para_dominio(self) -> Empresa:
@@ -540,6 +556,13 @@ class PedidoCartaoCnpj(Estrito):
             mei_desde=self.mei_desde,
             mei_ate=self.mei_ate,
             socios=tuple(s.para_dominio() for s in self.socios if s.nome),
+            # Ativas primeiro; `sorted` é estável, então a ordem do front se
+            # mantém dentro de cada grupo.
+            inscricoes_estaduais=tuple(
+                ie.para_texto()
+                for ie in sorted(self.inscricoes_estaduais, key=lambda ie: not ie.ativa)
+                if ie.numero.strip()
+            ),
             fontes=tuple(self.fontes),
         )
 
