@@ -12,8 +12,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
-pytest.importorskip("streamlit.testing.v1")
 from streamlit.testing.v1 import AppTest
 
 from src.ui.auth import ENV_SENHA_GERAL, ENV_SENHAS, _senhas_configuradas, _validar

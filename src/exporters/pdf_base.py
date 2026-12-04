@@ -137,6 +137,6 @@ class DocumentoPDF(FPDF):
         saida = self.output()
         return (
             bytes(saida)
-            if isinstance(saida, (bytes, bytearray))
+            if isinstance(saida, bytes | bytearray)
             else bytes(saida, encoding="latin-1")
         )

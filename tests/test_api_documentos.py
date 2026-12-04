@@ -11,9 +11,9 @@ from __future__ import annotations
 import pytest
 
 pytest.importorskip("fastapi")
-from fastapi.testclient import TestClient
+from fastapi.testclient import TestClient  # noqa: E402
 
-import api as modulo_api
+import api as modulo_api  # noqa: E402
 
 CHAVE = "chave-de-teste-longa-o-suficiente"
 
