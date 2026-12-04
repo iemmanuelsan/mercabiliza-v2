@@ -255,3 +255,29 @@ def test_cnpjws_ie_com_ativo_none_conta_como_inativa():
     )
 
     assert d["inscricoes_estaduais"] == ["333 - PR", "111 - MG (INATIVA)", "222 - SP (INATIVA)"]
+
+
+def test_ie_sem_uf_mostra_so_o_numero_nos_dois_caminhos():
+    from api import PedidoCartaoCnpj
+    from src.services.cnpj_providers import _de_cnpjws
+
+    st = _de_cnpjws(
+        {
+            "estabelecimento": {
+                "inscricoes_estaduais": [
+                    {"inscricao_estadual": "1", "estado": {}, "ativo": True},
+                    {"inscricao_estadual": "2", "estado": {"sigla": "  "}, "ativo": False},
+                ]
+            }
+        }
+    )
+    api = PedidoCartaoCnpj(
+        cnpj="62350925000110",
+        inscricoes_estaduais=[
+            {"numero": "1", "uf": "", "ativa": True},
+            {"numero": "2", "uf": "  ", "ativa": False},
+        ],
+    ).para_dominio()
+
+    assert st["inscricoes_estaduais"] == ["1", "2 (INATIVA)"]
+    assert api.inscricoes_estaduais == ("1", "2 (INATIVA)")

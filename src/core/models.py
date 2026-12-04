@@ -342,10 +342,13 @@ class Empresa:
 def texto_inscricao_estadual(numero: str, uf: str, ativa: bool) -> str:
     """Texto único de uma IE: ``"123 - SP"``, ou ``"123 - SP (INATIVA)"``.
 
+    Sem UF, mostra só o número: ``"123"`` ou ``"123 (INATIVA)"``.
+
     Fonte única do formato, usada pela API (``api.py``) e pelo Streamlit
     (``cnpj_providers``). Mudar aqui muda os dois.
     """
-    texto = f"{numero.strip()} - {uf.strip().upper()}"
+    numero, uf = numero.strip(), uf.strip().upper()
+    texto = f"{numero} - {uf}" if uf else numero  # UF vazia: só o número
     return texto if ativa else f"{texto} (INATIVA)"
 
 
