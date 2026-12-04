@@ -14,8 +14,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-
-pytest.importorskip("streamlit.testing.v1")
 from streamlit.testing.v1 import AppTest
 
 TIMEOUT = 60
